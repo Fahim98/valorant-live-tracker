@@ -1,0 +1,28 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": {
+      "type": "modifyHeaders",
+      "requestHeaders": [
+        {
+          "header": "referer",
+          "operation": "set",
+          "value": "https://www.vlr.gg/"
+        },
+        {
+          "header": "origin",
+          "operation": "set",
+          "value": "https://www.vlr.gg"
+        }
+      ]
+    },
+    "condition": {
+      "urlFilter": "||owcdn.net",
+      "resourceTypes": [
+        "image",
+        "xmlhttprequest"
+      ]
+    }
+  }
+]

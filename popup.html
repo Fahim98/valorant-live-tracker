@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VALORANT Live Esports Tracker</title>
+  <!-- Google Fonts for premium esports aesthetics -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <!-- CSS Stylesheet -->
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header Section -->
+    <header class="app-header">
+      <div class="logo-area">
+        <div class="val-logo">
+          <!-- SVG Valorant V Logo -->
+          <svg viewBox="0 0 100 100" class="svg-logo">
+            <path d="M10 20 L45 20 L25 80 Z" fill="#ff4655" />
+            <path d="M90 20 L55 20 L75 80 Z" fill="#ff4655" />
+          </svg>
+        </div>
+        <div class="title-area">
+          <h1>VALO-TRACK</h1>
+          <span class="subtitle">LIVE TOURNAMENTS</span>
+        </div>
+      </div>
+      <button id="refresh-btn" class="icon-btn" title="Refresh scores">
+        <svg viewBox="0 0 24 24" class="svg-icon refresh-icon">
+          <path d="M17.65 6.35A7.95 7.95 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
+        </svg>
+      </button>
+    </header>
+
+    <!-- Currently Pinned Match Banner (Sticky) -->
+    <div id="tracked-banner" class="tracked-banner hidden">
+      <div class="banner-label">TRACKING</div>
+      <div class="banner-content">
+        <span class="banner-teams" id="banner-teams">FNC vs LOUD</span>
+        <span class="banner-score" id="banner-score">1 - 0</span>
+        <span class="live-dot pulse"></span>
+      </div>
+      <button id="untrack-banner-btn" class="banner-close-btn" title="Stop tracking">
+        &times;
+      </button>
+    </div>
+
+    <!-- Search and Filters Section -->
+    <div class="search-filter-section">
+      <div class="search-box">
+        <svg viewBox="0 0 24 24" class="search-icon">
+          <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+        </svg>
+        <input type="text" id="search-input" placeholder="Search team or event...">
+      </div>
+
+      <div class="tabs-bar">
+        <button class="tab-btn active" data-tab="all">All</button>
+        <button class="tab-btn" data-tab="live">
+          <span class="tab-status-dot red pulse"></span>
+          Live
+        </button>
+        <button class="tab-btn" data-tab="upcoming">Upcoming</button>
+        <button class="tab-btn" data-tab="tracked">Tracked</button>
+      </div>
+    </div>
+
+    <!-- Matches List Area -->
+    <main class="matches-container">
+      <div id="matches-list" class="matches-list">
+        <!-- Skeleton Loading State -->
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+      </div>
+    </main>
+
+    <!-- Footer Status -->
+    <footer class="app-footer">
+      <div class="footer-info">
+        <span class="source-tag">vlr.gg</span>
+        <span id="last-updated">Updating...</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- JavaScript logic file -->
+  <script src="popup.js"></script>
+</body>
+</html>
