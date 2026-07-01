@@ -70,16 +70,22 @@ async function pollTrackedMatch() {
   }
 }
 
+// Clean up any inner HTML tags or alternate/short names from team names
+function cleanTeamName(name) {
+  if (!name) return '';
+  return name.split('<')[0].replace(/[\n\t]/g, '').replace(/\s+/g, ' ').trim();
+}
+
 // Regex parser for match page HTML
 function parseMatchHtml(html, matchId) {
   try {
     // Extract Team 1 Name
     const t1Match = html.match(/class="[^"]*match-header-link[^"]*mod-1[\s\S]*?<div class="wf-title-med[^"]*">([\s\S]*?)<\/div>/i);
-    const team1Name = t1Match ? t1Match[1].trim() : 'Team 1';
+    const team1Name = t1Match ? cleanTeamName(t1Match[1]) : 'Team 1';
 
     // Extract Team 2 Name
     const t2Match = html.match(/class="[^"]*match-header-link[^"]*mod-2[\s\S]*?<div class="wf-title-med[^"]*">([\s\S]*?)<\/div>/i);
-    const team2Name = t2Match ? t2Match[1].trim() : 'Team 2';
+    const team2Name = t2Match ? cleanTeamName(t2Match[1]) : 'Team 2';
 
     // Extract match status (first match-header-vs-note inside match-header-vs-score)
     const statusBox = html.match(/<div class="match-header-vs-score">[\s\S]*?<div class="match-header-vs-note">([\s\S]*?)<\/div>/i);

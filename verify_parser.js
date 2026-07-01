@@ -14,6 +14,12 @@ const MATCH_LIST_PATH = path.join(
 
 console.log('--- STARTING VERIFICATION ---');
 
+// Clean up any inner HTML tags or alternate/short names from team names
+function cleanTeamName(name) {
+  if (!name) return '';
+  return name.split('<')[0].replace(/[\n\t]/g, '').replace(/\s+/g, ' ').trim();
+}
+
 // 1. Verify background.js regex parser on match detail snippet
 function verifyBackgroundParser() {
   console.log('\nTesting background.js parser on match_detail_snippet.html...');
@@ -26,11 +32,11 @@ function verifyBackgroundParser() {
   
   // Extract Team 1 Name
   const t1Match = html.match(/class="[^"]*match-header-link[^"]*mod-1[\s\S]*?<div class="wf-title-med[^"]*">([\s\S]*?)<\/div>/i);
-  const team1Name = t1Match ? t1Match[1].trim() : 'Team 1 (Not parsed)';
+  const team1Name = t1Match ? cleanTeamName(t1Match[1]) : 'Team 1 (Not parsed)';
 
   // Extract Team 2 Name
   const t2Match = html.match(/class="[^"]*match-header-link[^"]*mod-2[\s\S]*?<div class="wf-title-med[^"]*">([\s\S]*?)<\/div>/i);
-  const team2Name = t2Match ? t2Match[1].trim() : 'Team 2 (Not parsed)';
+  const team2Name = t2Match ? cleanTeamName(t2Match[1]) : 'Team 2 (Not parsed)';
 
   // Extract status
   const statusBox = html.match(/<div class="match-header-vs-score">[\s\S]*?<div class="match-header-vs-note">([\s\S]*?)<\/div>/i);

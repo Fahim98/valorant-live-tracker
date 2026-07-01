@@ -189,13 +189,13 @@ function parseMatches(html) {
       if (teamElements.length < 2) return;
       
       // Team 1
-      const team1Name = teamElements[0].querySelector('.match-item-vs-team-name').textContent.trim();
+      const team1Name = cleanDomText(teamElements[0].querySelector('.match-item-vs-team-name'));
       const team1Score = teamElements[0].querySelector('.match-item-vs-team-score').textContent.trim();
       const flag1Span = teamElements[0].querySelector('.flag');
       const flag1 = flag1Span ? getFlagCode(flag1Span.className) : 'un';
       
       // Team 2
-      const team2Name = teamElements[1].querySelector('.match-item-vs-team-name').textContent.trim();
+      const team2Name = cleanDomText(teamElements[1].querySelector('.match-item-vs-team-name'));
       const team2Score = teamElements[1].querySelector('.match-item-vs-team-score').textContent.trim();
       const flag2Span = teamElements[1].querySelector('.flag');
       const flag2 = flag2Span ? getFlagCode(flag2Span.className) : 'un';
@@ -446,11 +446,11 @@ function parseMapDetails(html) {
       const teamElements = header.querySelectorAll('.team');
       if (teamElements.length < 2) return;
       
-      const t1Name = teamElements[0].querySelector('.team-name').textContent.trim();
+      const t1Name = cleanDomText(teamElements[0].querySelector('.team-name'));
       const t1Score = teamElements[0].querySelector('.score').textContent.trim();
       const t1Win = teamElements[0].querySelector('.score').classList.contains('mod-win');
       
-      const t2Name = teamElements[1].querySelector('.team-name').textContent.trim();
+      const t2Name = cleanDomText(teamElements[1].querySelector('.team-name'));
       const t2Score = teamElements[1].querySelector('.score').textContent.trim();
       const t2Win = teamElements[1].querySelector('.score').classList.contains('mod-win');
       
@@ -570,4 +570,11 @@ function showErrorState() {
       <button class="tab-btn" style="margin-top: 10px; max-width: 120px; font-weight: 700;" onclick="window.location.reload()">Retry</button>
     </div>
   `;
+}
+
+// Clean up nested HTML elements and alternative names to return clean team names
+function cleanDomText(el) {
+  if (!el) return '';
+  const lines = el.textContent.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+  return lines[0] || '';
 }
