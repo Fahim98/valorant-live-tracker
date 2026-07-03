@@ -48,16 +48,16 @@ class FloatingScoreService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val matchId = intent?.getStringExtra("match_id")
-        val team1 = intent?.getStringExtra("team1") ?: "TEAM 1"
-        val team2 = intent?.getStringExtra("team2") ?: "TEAM 2"
-        val score = intent?.getStringExtra("score") ?: "0 - 0"
-
-        // Set initial data passed from the list
-        floatingView.findViewById<TextView>(R.id.text_team1).text = team1
-        floatingView.findViewById<TextView>(R.id.text_team2).text = team2
-        floatingView.findViewById<TextView>(R.id.text_score).text = score
-
         if (!matchId.isNullOrEmpty()) {
+            val team1 = intent.getStringExtra("team1") ?: "TEAM 1"
+            val team2 = intent.getStringExtra("team2") ?: "TEAM 2"
+            val score = intent.getStringExtra("score") ?: "0 - 0"
+
+            // Set initial data passed from the list
+            floatingView.findViewById<TextView>(R.id.text_team1).text = team1
+            floatingView.findViewById<TextView>(R.id.text_team2).text = team2
+            floatingView.findViewById<TextView>(R.id.text_score).text = score
+
             updateJob?.cancel()
             startUpdatingScore(matchId)
         }
@@ -156,24 +156,10 @@ class FloatingScoreService : Service() {
             }
         })
 
-        // Setup close button click with a scale-down exit animation
+        // Setup close button click
         val btnClose = floatingView.findViewById<View>(R.id.btn_close)
         btnClose.setOnClickListener {
-            val scaleDown = ScaleAnimation(
-                1f, 0f, 1f, 0f,
-                Animation.RELATIVE_TO_SELF, 0.5f,
-                Animation.RELATIVE_TO_SELF, 0.5f
-            ).apply {
-                duration = 200
-                setAnimationListener(object : Animation.AnimationListener {
-                    override fun onAnimationStart(animation: Animation?) {}
-                    override fun onAnimationRepeat(animation: Animation?) {}
-                    override fun onAnimationEnd(animation: Animation?) {
-                        stopSelf()
-                    }
-                })
-            }
-            cardRoot.startAnimation(scaleDown)
+            stopSelf()
         }
 
         windowManager.addView(floatingView, params)

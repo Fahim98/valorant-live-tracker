@@ -73,12 +73,12 @@
         <!-- Close Button -->
         <TextView
             android:id="@+id/btn_close"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:layout_marginStart="12dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_marginStart="8dp"
             android:text="×"
             android:textColor="#8F9499"
-            android:textSize="18sp"
+            android:textSize="22sp"
             android:textStyle="bold"
             android:gravity="center"
             android:background="?android:attr/selectableItemBackgroundBorderless"
