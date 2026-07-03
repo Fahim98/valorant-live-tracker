@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.cardview.widget.CardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/card_root"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    app:cardCornerRadius="16dp"
+    app:cardElevation="8dp"
+    app:cardBackgroundColor="#1F2326"
+    android:layout_margin="8dp">
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp">
+
+        <!-- Drag Handle Indicator -->
+        <View
+            android:layout_width="4dp"
+            android:layout_height="16dp"
+            android:background="#4A4A4A"
+            android:layout_marginEnd="10dp" />
+
+        <!-- Team 1 Name -->
+        <TextView
+            android:id="@+id/text_team1"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="TEAM 1"
+            android:textColor="#FFFFFF"
+            android:textStyle="bold"
+            android:textSize="13sp"
+            android:maxWidth="80dp"
+            android:ellipsize="end"
+            android:singleLine="true" />
+
+        <!-- Score container -->
+        <TextView
+            android:id="@+id/text_score"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="0 - 0"
+            android:textColor="#FF4655"
+            android:textStyle="bold"
+            android:textSize="14sp"
+            android:layout_marginStart="10dp"
+            android:layout_marginEnd="10dp"
+            android:background="#2E3338"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:paddingTop="3dp"
+            android:paddingBottom="3dp" />
+
+        <!-- Team 2 Name -->
+        <TextView
+            android:id="@+id/text_team2"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="TEAM 2"
+            android:textColor="#FFFFFF"
+            android:textStyle="bold"
+            android:textSize="13sp"
+            android:maxWidth="80dp"
+            android:ellipsize="end"
+            android:singleLine="true" />
+
+        <!-- Close Button -->
+        <TextView
+            android:id="@+id/btn_close"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_marginStart="12dp"
+            android:text="×"
+            android:textColor="#8F9499"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:gravity="center"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:focusable="true" />
+
+    </LinearLayout>
+</androidx.cardview.widget.CardView>

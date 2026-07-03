@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Spycam outer bracket/base (Dark Carbon) -->
+    <path
+        android:fillColor="#15191C"
+        android:pathData="M54,18 A36,36 0 1,0 54,90 A36,36 0 1,0 54,18 Z" />
+
+    <!-- Outer metallic shell plates (Left side) -->
+    <path
+        android:fillColor="#3A3F44"
+        android:pathData="M50,22 C34,24 22,36 22,54 C22,72 34,84 50,86 L46,78 C34,76 28,66 28,54 C28,42 34,32 46,30 Z" />
+
+    <!-- Outer metallic shell plates (Right side) -->
+    <path
+        android:fillColor="#3A3F44"
+        android:pathData="M58,22 C74,24 86,36 86,54 C86,72 74,84 58,86 L62,78 C74,76 80,66 80,54 C80,42 74,32 62,30 Z" />
+
+    <!-- Spycam Inner Lens Ring (Metallic Grey) -->
+    <path
+        android:fillColor="#8F9499"
+        android:pathData="M54,34 A20,20 0 1,0 54,74 A20,20 0 1,0 54,34 Z" />
+
+    <!-- Spycam Lens Rim (Dark Glossy) -->
+    <path
+        android:fillColor="#222527"
+        android:pathData="M54,38 A16,16 0 1,0 54,70 A16,16 0 1,0 54,38 Z" />
+
+    <!-- Active Spycam Glowing Cyan/Blue Lens Core -->
+    <path
+        android:fillColor="#00F0FF"
+        android:pathData="M54,44 A10,10 0 1,0 54,64 A10,10 0 1,0 54,44 Z" />
+
+    <!-- Lens Aperture Reflection (White Highlight) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M51,47 A3,3 0 1,0 51,53 A3,3 0 1,0 51,47 Z"
+        android:fillAlpha="0.75" />
+
+    <!-- Spycam active status ring indicator -->
+    <path
+        android:strokeColor="#00F0FF"
+        android:strokeWidth="1.2"
+        android:strokeAlpha="0.5"
+        android:fillColor="#00000000"
+        android:pathData="M54,28 M30,28 A26,26 0 1,1 78,28 A26,26 0 1,1 30,28" />
+</vector>
