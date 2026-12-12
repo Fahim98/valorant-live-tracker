@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Outer spycam side brackets -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M50,22 C34,24 22,36 22,54 C22,72 34,84 50,86 L46,78 C34,76 28,66 28,54 C28,42 34,32 46,30 Z" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M58,22 C74,24 86,36 86,54 C86,72 74,84 58,86 L62,78 C74,76 80,66 80,54 C80,42 74,32 62,30 Z" />
+
+    <!-- Spycam lens ring silhouette -->
+    <path
+        android:fillColor="#000000"
+        android:fillType="evenOdd"
+        android:pathData="M54,34 A20,20 0 1,0 54,74 A20,20 0 1,0 54,34 Z M54,40 A14,14 0 1,1 54,68 A14,14 0 1,1 54,40 Z" />
+
+    <!-- Spycam lens core -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M54,45 A9,9 0 1,0 54,63 A9,9 0 1,0 54,45 Z" />
+</vector>

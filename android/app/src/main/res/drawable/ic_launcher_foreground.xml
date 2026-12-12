@@ -41,11 +41,11 @@
         android:pathData="M51,47 A3,3 0 1,0 51,53 A3,3 0 1,0 51,47 Z"
         android:fillAlpha="0.75" />
 
-    <!-- Spycam active status ring indicator -->
+    <!-- Spycam active status ring indicator (centered at 54,54 with radius 26) -->
     <path
         android:strokeColor="#00F0FF"
         android:strokeWidth="1.2"
         android:strokeAlpha="0.5"
         android:fillColor="#00000000"
-        android:pathData="M54,28 M30,28 A26,26 0 1,1 78,28 A26,26 0 1,1 30,28" />
+        android:pathData="M54,28 A26,26 0 1,0 54,80 A26,26 0 1,0 54,28" />
 </vector>

@@ -1,13 +1,16 @@
 package com.example.valoranttracker.ui.main
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -20,6 +23,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.valoranttracker.theme.ValCardBg
+import com.example.valoranttracker.theme.ValDarkBg
+import com.example.valoranttracker.theme.ValDivider
+import com.example.valoranttracker.theme.ValGray
+import com.example.valoranttracker.theme.ValRed
 
 data class SetupStep(
     val number: Int,
@@ -30,33 +38,33 @@ data class SetupStep(
 val SETUP_STEPS = listOf(
     SetupStep(
         1,
-        "Open Android Settings",
-        "Go to Settings > Apps on your device."
+        "Open App Info",
+        "Tap 'Open App Info' below to go directly to Valorant Tracker's system settings page."
     ),
     SetupStep(
         2,
-        "Find Valorant Tracker",
-        "Scroll down and tap on \"Valorant Tracker\" in the app list."
+        "Allow Restricted Settings",
+        "Tap the three-dot menu in the top-right corner of App Info and select \"Allow restricted settings\"."
     ),
     SetupStep(
         3,
-        "Allow Restricted Settings",
-        "Tap the three-dot menu (top-right corner of the app info screen) and select \"Allow restricted settings\"."
+        "Enable Overlay Permission",
+        "Return to this app or tap 'Overlay Settings' below, then enable \"Allow display over other apps\"."
     ),
     SetupStep(
         4,
-        "Grant Overlay Permission",
-        "Go back into the app, tap \"Display over other apps\" and enable it. Then return here and tap the Pin button."
+        "Pin Any Live Match",
+        "Once enabled, return here and the floating scoreboard will appear over your apps."
     )
 )
 
 @Composable
 fun SetupGuideDialog(
     onDismiss: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenAppInfo: () -> Unit,
+    onOpenOverlaySettings: () -> Unit
 ) {
     var currentStep by remember { mutableStateOf(0) }
-    val step = SETUP_STEPS[currentStep]
     val isLastStep = currentStep == SETUP_STEPS.lastIndex
 
     Dialog(
@@ -66,30 +74,31 @@ fun SetupGuideDialog(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp)
+                .padding(horizontal = 24.dp, vertical = 16.dp)
                 .clip(RoundedCornerShape(20.dp))
-                .background(Color(0xFF1F2326))
+                .background(ValCardBg)
                 .padding(24.dp)
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-
-                // Header
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
                 Text(
                     "Setup Required",
-                    color = Color(0xFFFF4655),
+                    color = ValRed,
                     fontWeight = FontWeight.Black,
                     fontSize = 20.sp,
                     textAlign = TextAlign.Center
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    "Android restricts overlay permission for sideloaded apps. Follow these steps once to enable it.",
-                    color = Color(0xFF8F9499),
+                    "Android 13+ restricts overlay permission for sideloaded apps. Follow these steps once to enable it.",
+                    color = ValGray,
                     fontSize = 12.sp,
                     textAlign = TextAlign.Center
                 )
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(20.dp))
 
                 // Step progress indicator
                 Row(
@@ -107,35 +116,34 @@ fun SetupGuideDialog(
                                 .clip(RoundedCornerShape(2.dp))
                                 .background(
                                     when {
-                                        isDone -> Color(0xFFFF4655)
-                                        isCurrent -> Color(0xFFFF4655).copy(alpha = 0.5f)
-                                        else -> Color(0xFF2E3338)
+                                        isDone -> ValRed
+                                        isCurrent -> ValRed.copy(alpha = 0.5f)
+                                        else -> ValDivider
                                     }
                                 )
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(20.dp))
 
-                // Step card
-                AnimatedVisibility(
-                    visible = true,
-                    enter = fadeIn(),
-                    exit = fadeOut()
-                ) {
+                AnimatedContent(
+                    targetState = currentStep,
+                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    label = "setup_step"
+                ) { stepIndex ->
+                    val step = SETUP_STEPS[stepIndex]
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color(0xFF0F1214), RoundedCornerShape(12.dp))
+                            .background(ValDarkBg, RoundedCornerShape(12.dp))
                             .padding(20.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        // Step number badge
                         Box(
                             modifier = Modifier
                                 .size(40.dp)
-                                .background(Color(0xFFFF4655), CircleShape),
+                                .background(ValRed, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -168,9 +176,8 @@ fun SetupGuideDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(20.dp))
 
-                // Action buttons
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -179,8 +186,8 @@ fun SetupGuideDialog(
                         OutlinedButton(
                             onClick = { currentStep-- },
                             modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF8F9499)),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2E3338)),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = ValGray),
+                            border = BorderStroke(1.dp, ValDivider),
                             shape = RoundedCornerShape(10.dp)
                         ) {
                             Text("Back", fontWeight = FontWeight.Bold)
@@ -190,18 +197,18 @@ fun SetupGuideDialog(
                     Button(
                         onClick = {
                             if (isLastStep) {
-                                onOpenSettings()
+                                onOpenOverlaySettings()
                                 onDismiss()
                             } else {
                                 currentStep++
                             }
                         },
                         modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF4655)),
+                        colors = ButtonDefaults.buttonColors(containerColor = ValRed),
                         shape = RoundedCornerShape(10.dp)
                     ) {
                         Text(
-                            if (isLastStep) "Open Settings" else "Next",
+                            if (isLastStep) "Overlay Settings" else "Next",
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -209,12 +216,25 @@ fun SetupGuideDialog(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                TextButton(onClick = onDismiss) {
-                    Text(
-                        "Dismiss",
-                        color = Color(0xFF8F9499),
-                        fontSize = 12.sp
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    TextButton(onClick = onOpenAppInfo) {
+                        Text(
+                            "Open App Info",
+                            color = Color(0xFFBCC1C5),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    TextButton(onClick = onDismiss) {
+                        Text(
+                            "Dismiss",
+                            color = ValGray,
+                            fontSize = 12.sp
+                        )
+                    }
                 }
             }
         }

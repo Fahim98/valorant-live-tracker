@@ -1,135 +1,125 @@
-// VALORANT Tracker - Scraper/Regex Parser Verification Script
-const fs = require('fs');
-const path = require('path');
+// VALORANT Tracker - Extension Parser & Helper Verification Script
+const assert = require('assert');
+const { cleanTeamName, parseMatchHtml } = require('./background.js');
+const { normalizeVlrUrl, getFlagCode } = require('./popup.js');
 
-// Target paths to the offline HTML snippets we downloaded during research
-const MATCH_DETAIL_PATH = path.join(
-  'C:', 'Users', 'PC', '.gemini', 'antigravity', 'brain', 
-  'e78190d1-a34f-41f4-9474-a053378ba7d0', 'scratch', 'match_detail_snippet.html'
-);
-const MATCH_LIST_PATH = path.join(
-  'C:', 'Users', 'PC', '.gemini', 'antigravity', 'brain', 
-  'e78190d1-a34f-41f4-9474-a053378ba7d0', 'scratch', 'vlr_matches_snippet.html'
-);
+console.log('--- STARTING EXTENSION PARSER VERIFICATION ---');
 
-console.log('--- STARTING VERIFICATION ---');
+// Fixture 1: Completed match detail page (with nested span in team name and no trailing space on js-spoiler)
+const completedDetailHtml = `
+<div class="match-header-super">
+  <a class="match-header-link mod-1" href="/team/1">
+    <div class="wf-title-med">
+      Ninetails <span class="ge-text-light">(NT)</span>
+    </div>
+  </a>
+  <div class="match-header-vs">
+    <div class="match-header-vs-score">
+      <div class="js-spoiler">
+        <span>2</span> : <span>0</span>
+      </div>
+      <div class="match-header-vs-note">final</div>
+    </div>
+  </div>
+  <a class="match-header-link mod-2" href="/team/2">
+    <div class="wf-title-med">BLITZRAY GC</div>
+  </a>
+</div>
+`;
 
-// Clean up any inner HTML tags or alternate/short names from team names
-function cleanTeamName(name) {
-  if (!name) return '';
-  return name.split('<')[0].replace(/[\n\t]/g, '').replace(/\s+/g, ' ').trim();
-}
+// Fixture 2: Live match detail page (with trailing space on js-spoiler and newlines)
+const liveDetailHtml = `
+<div class="match-header-super">
+  <a class="match-header-link mod-1" href="/team/10">
+    <div class="wf-title-med">
+      Paper Rex
+    </div>
+  </a>
+  <div class="match-header-vs">
+    <div class="match-header-vs-score">
+      <div class="js-spoiler ">
+        1
+        -
+        1
+      </div>
+      <div class="match-header-vs-note">live</div>
+    </div>
+  </div>
+  <a class="match-header-link mod-2" href="/team/20">
+    <div class="wf-title-med">Fnatic</div>
+  </a>
+</div>
+`;
 
-// 1. Verify background.js regex parser on match detail snippet
-function verifyBackgroundParser() {
-  console.log('\nTesting background.js parser on match_detail_snippet.html...');
-  if (!fs.existsSync(MATCH_DETAIL_PATH)) {
-    console.error(`Error: File not found at ${MATCH_DETAIL_PATH}`);
-    return false;
-  }
-  
-  const html = fs.readFileSync(MATCH_DETAIL_PATH, 'utf-8');
-  
-  // Extract Team 1 Name
-  const t1Match = html.match(/class="[^"]*match-header-link[^"]*mod-1[\s\S]*?<div class="wf-title-med[^"]*">([\s\S]*?)<\/div>/i);
-  const team1Name = t1Match ? cleanTeamName(t1Match[1]) : 'Team 1 (Not parsed)';
+// Fixture 3: Upcoming match detail page
+const upcomingDetailHtml = `
+<div class="match-header-super">
+  <a class="match-header-link mod-1" href="/team/30">
+    <div class="wf-title-med">Team Heretics</div>
+  </a>
+  <div class="match-header-vs">
+    <div class="match-header-vs-score">
+      <div class="match-header-vs-note">2h 15m</div>
+    </div>
+  </div>
+  <a class="match-header-link mod-2" href="/team/40">
+    <div class="wf-title-med">G2 Esports</div>
+  </a>
+</div>
+`;
 
-  // Extract Team 2 Name
-  const t2Match = html.match(/class="[^"]*match-header-link[^"]*mod-2[\s\S]*?<div class="wf-title-med[^"]*">([\s\S]*?)<\/div>/i);
-  const team2Name = t2Match ? cleanTeamName(t2Match[1]) : 'Team 2 (Not parsed)';
+// 1. Verify cleanTeamName
+assert.strictEqual(cleanTeamName('Ninetails <span class="ge-text-light">(NT)</span>'), 'Ninetails');
+assert.strictEqual(cleanTeamName('\n\tBLITZRAY   GC\t'), 'BLITZRAY GC');
+console.log('PASS: cleanTeamName strips nested tags and normalizes whitespace');
 
-  // Extract status
-  const statusBox = html.match(/<div class="match-header-vs-score">[\s\S]*?<div class="match-header-vs-note">([\s\S]*?)<\/div>/i);
-  let status = statusBox ? statusBox[1].trim().toLowerCase() : 'upcoming';
-  if (status.includes('final')) status = 'completed';
-  else if (status.includes('live')) status = 'live';
-  else status = 'upcoming';
+// 2. Verify parseMatchHtml on completed, live, and upcoming fixtures
+const completed = parseMatchHtml(completedDetailHtml, '12345');
+assert.deepStrictEqual(completed, {
+  matchId: '12345',
+  team1Name: 'Ninetails',
+  team2Name: 'BLITZRAY GC',
+  score1: 2,
+  score2: 0,
+  status: 'completed'
+});
+console.log('PASS: parseMatchHtml handles completed match without trailing space in js-spoiler');
 
-  // Extract scores
-  const scoreBox = html.match(/<div class="match-header-vs-score">[\s\S]*?<div class="js-spoiler ">([\s\S]*?)<\/div>/i);
-  let score1 = 0;
-  let score2 = 0;
-  
-  if (scoreBox) {
-    const numbers = scoreBox[1].match(/\d+/g);
-    if (numbers && numbers.length >= 2) {
-      score1 = parseInt(numbers[0], 10);
-      score2 = parseInt(numbers[1], 10);
-    }
-  }
+const live = parseMatchHtml(liveDetailHtml, '67890');
+assert.deepStrictEqual(live, {
+  matchId: '67890',
+  team1Name: 'Paper Rex',
+  team2Name: 'Fnatic',
+  score1: 1,
+  score2: 1,
+  status: 'live'
+});
+console.log('PASS: parseMatchHtml handles live match');
 
-  console.log('Parsed Results:');
-  console.log(`  Team 1: "${team1Name}"`);
-  console.log(`  Team 2: "${team2Name}"`);
-  console.log(`  Status: "${status}"`);
-  console.log(`  Overall Score: ${score1} - ${score2}`);
-  
-  // Validation checks
-  const success = team1Name === 'Ninetails' && team2Name === 'BLITZRAY GC' && status === 'completed' && score1 === 2 && score2 === 0;
-  if (success) {
-    console.log('✅ Background Parser Matches Expected Values!');
-  } else {
-    console.error('❌ Background Parser MISMATCHED Expected Values!');
-  }
-  return success;
-}
+const upcoming = parseMatchHtml(upcomingDetailHtml, '55555');
+assert.deepStrictEqual(upcoming, {
+  matchId: '55555',
+  team1Name: 'Team Heretics',
+  team2Name: 'G2 Esports',
+  score1: 0,
+  score2: 0,
+  status: 'upcoming'
+});
+console.log('PASS: parseMatchHtml handles upcoming match');
 
-// 2. Verify map details parser using regexes mimicking DOM traversal on node
-function verifyMapDetailsParser() {
-  console.log('\nTesting map details parser on match_detail_snippet.html...');
-  if (!fs.existsSync(MATCH_DETAIL_PATH)) return false;
-  
-  const html = fs.readFileSync(MATCH_DETAIL_PATH, 'utf-8');
-  
-  // Find all divs matching class="vm-stats-game " using regex
-  const gameDivRegex = /<div class="vm-stats-game\s*[^"]*"[^>]*data-game-id="(\d+)"[\s\S]*?<\/div>\s*<\/div>/gi;
-  let match;
-  const maps = [];
-  
-  // Let's search inside the HTML for the game structures
-  // Note: Since nested divs are complex for regex, we can find the headers specifically
-  const headerRegex = /<div class="vm-stats-game-header">[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/gi;
-  const headers = html.match(headerRegex) || [];
-  
-  console.log(`Found ${headers.length} map headers in HTML.`);
-  
-  headers.forEach((header, index) => {
-    // Extract map name
-    const mapNameMatch = header.match(/<div class="map">[\s\S]*?<span[^>]*>([\s\S]*?)<\/span>/i);
-    const mapName = mapNameMatch ? mapNameMatch[1].trim() : 'Unknown';
-    
-    // Extract scores
-    const teamScores = header.match(/<div class="score[^"]*"[^>]*>([\s\S]*?)<\/div>/gi) || [];
-    const score1 = teamScores[0] ? parseInt(teamScores[0].replace(/<[^>]*>/g, '').trim(), 10) : 0;
-    const score2 = teamScores[1] ? parseInt(teamScores[1].replace(/<[^>]*>/g, '').trim(), 10) : 0;
-    
-    // Extract team names
-    const teamNames = header.match(/<div class="team-name">([\s\S]*?)<\/div>/gi) || [];
-    const name1 = teamNames[0] ? teamNames[0].replace(/<[^>]*>/g, '').trim() : 'Team 1';
-    const name2 = teamNames[1] ? teamNames[1].replace(/<[^>]*>/g, '').trim() : 'Team 2';
+// 3. Verify popup URL and flag normalization helpers
+assert.strictEqual(normalizeVlrUrl('/img/vlr/tmp/vlr.png'), 'https://www.vlr.gg/img/vlr/tmp/vlr.png');
+assert.strictEqual(normalizeVlrUrl('//owcdn.net/img/logo.png'), 'https://owcdn.net/img/logo.png');
+assert.strictEqual(normalizeVlrUrl('https://owcdn.net/img/logo.png'), 'https://owcdn.net/img/logo.png');
+assert.strictEqual(normalizeVlrUrl(''), '');
+console.log('PASS: normalizeVlrUrl handles root-relative, protocol-relative, and absolute URLs');
 
-    console.log(`  Map ${index + 1}: ${mapName}`);
-    console.log(`    ${name1} (${score1}) vs (${score2}) ${name2}`);
-    maps.push({ mapName, score1, score2 });
-  });
+assert.strictEqual(getFlagCode('flag mod-na'), 'un');
+assert.strictEqual(getFlagCode('flag mod-ap'), 'un');
+assert.strictEqual(getFlagCode('flag mod-la'), 'un');
+assert.strictEqual(getFlagCode('flag mod-en'), 'gb-eng');
+assert.strictEqual(getFlagCode('flag mod-kr'), 'kr');
+assert.strictEqual(getFlagCode('flag'), 'un');
+console.log('PASS: getFlagCode normalizes region codes and standard country codes');
 
-  const success = maps.length >= 2 && maps[0].mapName.includes('Pearl') && maps[0].score1 === 13 && maps[0].score2 === 6;
-  if (success) {
-    console.log('✅ Map Details Parser Matches Expected Values!');
-  } else {
-    console.error('❌ Map Details Parser MISMATCHED Expected Values!');
-  }
-  return success;
-}
-
-// Run tests
-const bgOk = verifyBackgroundParser();
-const mapsOk = verifyMapDetailsParser();
-
-if (bgOk && mapsOk) {
-  console.log('\n🎉 ALL OFF-LINE PARSER TESTS PASSED!');
-  process.exit(0);
-} else {
-  console.error('\n⚠️ SOME PARSER TESTS FAILED. CHECK REGEX RULES!');
-  process.exit(1);
-}
+console.log('\nALL EXTENSION VERIFICATION CHECKS PASSED!');

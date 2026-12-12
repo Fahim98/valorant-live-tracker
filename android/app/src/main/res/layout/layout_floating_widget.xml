@@ -1,89 +1,105 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.cardview.widget.CardView
+<FrameLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:id="@+id/card_root"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    app:cardCornerRadius="16dp"
-    app:cardElevation="8dp"
-    app:cardBackgroundColor="#1F2326"
-    android:layout_margin="8dp">
+    android:padding="8dp"
+    android:clipChildren="false"
+    android:clipToPadding="false">
 
-    <LinearLayout
+    <androidx.cardview.widget.CardView
+        android:id="@+id/card_root"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:paddingStart="12dp"
-        android:paddingEnd="12dp"
-        android:paddingTop="8dp"
-        android:paddingBottom="8dp">
+        app:cardCornerRadius="16dp"
+        app:cardElevation="8dp"
+        app:cardBackgroundColor="#1F2326">
 
-        <!-- Drag Handle Indicator -->
-        <View
-            android:layout_width="4dp"
-            android:layout_height="16dp"
-            android:background="#4A4A4A"
-            android:layout_marginEnd="10dp" />
-
-        <!-- Team 1 Name -->
-        <TextView
-            android:id="@+id/text_team1"
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="TEAM 1"
-            android:textColor="#FFFFFF"
-            android:textStyle="bold"
-            android:textSize="13sp"
-            android:maxWidth="80dp"
-            android:ellipsize="end"
-            android:singleLine="true" />
-
-        <!-- Score container -->
-        <TextView
-            android:id="@+id/text_score"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="0 - 0"
-            android:textColor="#FF4655"
-            android:textStyle="bold"
-            android:textSize="14sp"
-            android:layout_marginStart="10dp"
-            android:layout_marginEnd="10dp"
-            android:background="#2E3338"
-            android:paddingStart="8dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="12dp"
             android:paddingEnd="8dp"
-            android:paddingTop="3dp"
-            android:paddingBottom="3dp" />
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp">
 
-        <!-- Team 2 Name -->
-        <TextView
-            android:id="@+id/text_team2"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="TEAM 2"
-            android:textColor="#FFFFFF"
-            android:textStyle="bold"
-            android:textSize="13sp"
-            android:maxWidth="80dp"
-            android:ellipsize="end"
-            android:singleLine="true" />
+            <!-- Drag Handle Indicator -->
+            <View
+                android:layout_width="4dp"
+                android:layout_height="16dp"
+                android:background="#4A4A4A"
+                android:layout_marginEnd="8dp" />
 
-        <!-- Close Button -->
-        <TextView
-            android:id="@+id/btn_close"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:layout_marginStart="8dp"
-            android:text="×"
-            android:textColor="#8F9499"
-            android:textSize="22sp"
-            android:textStyle="bold"
-            android:gravity="center"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:clickable="true"
-            android:focusable="true" />
+            <!-- Live / Status Dot -->
+            <View
+                android:id="@+id/status_dot"
+                android:layout_width="6dp"
+                android:layout_height="6dp"
+                android:layout_marginEnd="6dp" />
 
-    </LinearLayout>
-</androidx.cardview.widget.CardView>
+            <!-- Team 1 Name -->
+            <TextView
+                android:id="@+id/text_team1"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="TEAM 1"
+                android:textColor="#FFFFFF"
+                android:textStyle="bold"
+                android:textSize="13sp"
+                android:maxWidth="96dp"
+                android:ellipsize="end"
+                android:maxLines="1" />
+
+            <!-- Score container -->
+            <TextView
+                android:id="@+id/text_score"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="0 - 0"
+                android:textColor="#FF4655"
+                android:textStyle="bold"
+                android:textSize="14sp"
+                android:maxLines="1"
+                android:layout_marginStart="8dp"
+                android:layout_marginEnd="8dp"
+                android:background="#2E3338"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:paddingTop="3dp"
+                android:paddingBottom="3dp" />
+
+            <!-- Team 2 Name -->
+            <TextView
+                android:id="@+id/text_team2"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="TEAM 2"
+                android:textColor="#FFFFFF"
+                android:textStyle="bold"
+                android:textSize="13sp"
+                android:maxWidth="96dp"
+                android:ellipsize="end"
+                android:maxLines="1" />
+
+            <!-- Close Button -->
+            <TextView
+                android:id="@+id/btn_close"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:layout_marginStart="6dp"
+                android:text="×"
+                android:textColor="#8F9499"
+                android:textSize="22sp"
+                android:textStyle="bold"
+                android:gravity="center"
+                android:contentDescription="Close floating scoreboard"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:focusable="true" />
+
+        </LinearLayout>
+    </androidx.cardview.widget.CardView>
+</FrameLayout>

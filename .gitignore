@@ -25,6 +25,11 @@ android/.gradle/
 android/build/
 android/app/build/
 android/local.properties
+android/keystore.properties
 android/jdk/
 *.apk
+
+# Extension packaging / Chrome DNR build artifacts
+_metadata/
+extension/*.zip
 

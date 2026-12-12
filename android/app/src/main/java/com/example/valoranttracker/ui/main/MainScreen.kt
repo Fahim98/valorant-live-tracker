@@ -1,18 +1,25 @@
 package com.example.valoranttracker.ui.main
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -20,88 +27,172 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
-import com.example.valoranttracker.data.MatchItem
+import com.example.valoranttracker.R
 import com.example.valoranttracker.data.MatchDetailExpanded
+import com.example.valoranttracker.data.MatchItem
+import com.example.valoranttracker.data.PinnedMatchInfo
+import com.example.valoranttracker.data.PinnedMatchState
 import com.example.valoranttracker.data.PlayerStats
+import com.example.valoranttracker.theme.ValCardAltBg
+import com.example.valoranttracker.theme.ValCardBg
+import com.example.valoranttracker.theme.ValCyan
+import com.example.valoranttracker.theme.ValDarkBg
+import com.example.valoranttracker.theme.ValDivider
+import com.example.valoranttracker.theme.ValGray
+import com.example.valoranttracker.theme.ValGreen
+import com.example.valoranttracker.theme.ValRed
+import com.example.valoranttracker.theme.ValWhite
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(
     onPinClick: (MatchItem) -> Unit,
+    onUnpinClick: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: MainScreenViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    var selectedTab by remember { mutableStateOf("All") }
+    val isRefreshing by viewModel.isRefreshing.collectAsState()
+    val lastUpdated by viewModel.lastUpdated.collectAsState()
+    val pinnedMatch by PinnedMatchState.pinnedMatch.collectAsState()
+
+    var selectedTab by rememberSaveable { mutableStateOf("All") }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+
+    // Periodic 30-second auto-refresh while MainScreen is active
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000L)
+            viewModel.fetchMatches(silent = true)
+        }
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        "VALORANT LIVE TRACKER",
-                        color = Color(0xFFFF4655),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp
-                    )
+                    Column {
+                        Text(
+                            "VALORANT LIVE TRACKER",
+                            color = ValRed,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (!lastUpdated.isNullOrEmpty()) {
+                            Text(
+                                "vlr.gg • Updated $lastUpdated",
+                                color = ValGray,
+                                fontSize = 10.sp,
+                                maxLines = 1
+                            )
+                        }
+                    }
                 },
                 actions = {
                     IconButton(onClick = { viewModel.fetchMatches() }) {
-                        Text("↻", color = Color.White, fontSize = 24.sp)
+                        Icon(
+                            painter = painterResource(R.drawable.ic_refresh),
+                            contentDescription = "Refresh scores",
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp)
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFF0F1214)
+                    containerColor = ValDarkBg
                 )
             )
         },
-        containerColor = Color(0xFF0F1214)
+        containerColor = ValDarkBg
     ) { paddingValues ->
         Column(
             modifier = modifier
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
+            if (isRefreshing) {
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth().height(2.dp),
+                    color = ValRed,
+                    trackColor = ValCardBg
+                )
+            }
+
+            // Sticky Active Pin Banner
+            val activePin = pinnedMatch
+            if (activePin != null) {
+                ActivePinBanner(
+                    pinned = activePin,
+                    onUnpinClick = onUnpinClick
+                )
+            }
+
+            // Compact Search Bar
+            SearchBarInput(
+                query = searchQuery,
+                onQueryChange = { searchQuery = it }
+            )
+
             // Tab Filters
             TabFiltersRow(
                 selectedTab = selectedTab,
                 onTabSelected = { selectedTab = it }
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
-            // Main Content Area
             when (val state = uiState) {
                 is MainUiState.Loading -> {
                     Box(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator(color = Color(0xFFFF4655))
+                        CircularProgressIndicator(color = ValRed)
                     }
                 }
                 is MainUiState.Success -> {
-                    val filteredMatches = when (selectedTab) {
-                        "Live" -> state.matches.filter { it.status == "live" }
-                        "Upcoming" -> state.matches.filter { it.status == "upcoming" }
-                        "Completed" -> state.matches.filter { it.status == "completed" }
-                        else -> state.matches
+                    val normalizedQuery = searchQuery.trim().lowercase()
+                    val filteredMatches = state.matches.filter { match ->
+                        val matchesTab = when (selectedTab) {
+                            "Live" -> match.status == "live"
+                            "Upcoming" -> match.status == "upcoming"
+                            "Completed" -> match.status == "completed"
+                            else -> true
+                        }
+                        val matchesQuery = normalizedQuery.isEmpty() ||
+                            match.team1Name.lowercase().contains(normalizedQuery) ||
+                            match.team2Name.lowercase().contains(normalizedQuery) ||
+                            match.event.lowercase().contains(normalizedQuery) ||
+                            match.stage.lowercase().contains(normalizedQuery)
+                        matchesTab && matchesQuery
                     }
 
-                    if (filteredMatches.isEmpty()) {
-                        EmptyState(selectedTab)
-                    } else {
-                        LazyColumn(
-                            contentPadding = PaddingValues(vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxSize().animateContentSize()
-                        ) {
-                            items(filteredMatches, key = { it.id }) { match ->
-                                MatchCard(
-                                    match = match,
-                                    onPinClick = onPinClick,
-                                    viewModel = viewModel
-                                )
+                    PullToRefreshBox(
+                        isRefreshing = isRefreshing,
+                        onRefresh = { viewModel.fetchMatches() },
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        if (filteredMatches.isEmpty()) {
+                            EmptyState(selectedTab, normalizedQuery)
+                        } else {
+                            LazyColumn(
+                                contentPadding = PaddingValues(vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                items(filteredMatches, key = { it.id }) { match ->
+                                    val isPinned = activePin?.matchId == match.id
+                                    MatchCard(
+                                        match = match,
+                                        isPinned = isPinned,
+                                        onPinClick = onPinClick,
+                                        onUnpinClick = onUnpinClick,
+                                        viewModel = viewModel
+                                    )
+                                }
                             }
                         }
                     }
@@ -118,6 +209,119 @@ fun MainScreen(
 }
 
 @Composable
+fun ActivePinBanner(
+    pinned: PinnedMatchInfo,
+    onUnpinClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(ValRed)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = "PINNED",
+            color = Color.White,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.ExtraBold,
+            modifier = Modifier
+                .background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(4.dp))
+                .padding(horizontal = 6.dp, vertical = 2.dp)
+        )
+        Text(
+            text = "${pinned.team1Name} vs ${pinned.team2Name}",
+            color = Color.White,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = pinned.scoreText,
+            color = Color.White,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            modifier = Modifier
+                .background(Color.Black.copy(alpha = 0.3f), RoundedCornerShape(4.dp))
+                .padding(horizontal = 6.dp, vertical = 2.dp)
+        )
+        Text(
+            text = "Unpin",
+            color = Color.White,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .clip(RoundedCornerShape(4.dp))
+                .clickable(onClick = onUnpinClick)
+                .padding(horizontal = 6.dp, vertical = 2.dp)
+        )
+    }
+}
+
+@Composable
+fun SearchBarInput(
+    query: String,
+    onQueryChange: (String) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(ValCardBg)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_search),
+            contentDescription = null,
+            tint = ValGray,
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Box(modifier = Modifier.weight(1f)) {
+            if (query.isEmpty()) {
+                Text(
+                    text = "Search team or tournament...",
+                    color = ValGray,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                cursorBrush = SolidColor(ValRed),
+                textStyle = TextStyle(
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        if (query.isNotEmpty()) {
+            Spacer(modifier = Modifier.width(6.dp))
+            Icon(
+                painter = painterResource(R.drawable.ic_close),
+                contentDescription = "Clear search",
+                tint = ValGray,
+                modifier = Modifier
+                    .size(18.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .clickable { onQueryChange("") }
+            )
+        }
+    }
+}
+
+@Composable
 fun TabFiltersRow(
     selectedTab: String,
     onTabSelected: (String) -> Unit
@@ -126,20 +330,21 @@ fun TabFiltersRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         tabs.forEach { tab ->
             val isSelected = selectedTab == tab
-            val bg = if (isSelected) Color(0xFFFF4655) else Color(0xFF1F2326)
-            val textColor = if (isSelected) Color.White else Color(0xFF8F9499)
+            val bg = if (isSelected) ValRed else ValCardBg
+            val textColor = if (isSelected) Color.White else ValGray
 
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .background(bg, RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(bg)
                     .clickable { onTabSelected(tab) }
-                    .padding(vertical = 8.dp),
+                    .padding(horizontal = 4.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -158,10 +363,12 @@ fun TabFiltersRow(
 @Composable
 fun MatchCard(
     match: MatchItem,
+    isPinned: Boolean,
     onPinClick: (MatchItem) -> Unit,
+    onUnpinClick: () -> Unit,
     viewModel: MainScreenViewModel
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by rememberSaveable(match.id) { mutableStateOf(false) }
 
     LaunchedEffect(expanded) {
         if (expanded) {
@@ -170,26 +377,50 @@ fun MatchCard(
     }
 
     Card(
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF1F2326)),
+        onClick = { expanded = !expanded },
+        colors = CardDefaults.cardColors(containerColor = ValCardBg),
         shape = RoundedCornerShape(12.dp),
+        border = if (isPinned) BorderStroke(1.dp, ValRed) else null,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .clickable { expanded = !expanded }
-            .animateContentSize()
     ) {
         Column(
             modifier = Modifier.padding(16.dp)
         ) {
-            // Event label
-            Text(
-                text = match.event.uppercase(),
-                color = Color(0xFF8F9499),
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            // Event header with optional logo & stage
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                if (match.eventIconUrl.isNotEmpty()) {
+                    AsyncImage(
+                        model = match.eventIconUrl,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = match.event.uppercase().ifEmpty { "VALORANT MATCH" },
+                        color = ValWhite,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (match.stage.isNotEmpty()) {
+                        Text(
+                            text = match.stage,
+                            color = ValGray,
+                            fontSize = 9.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
 
             Spacer(modifier = Modifier.height(10.dp))
 
@@ -209,7 +440,7 @@ fun MatchCard(
                             contentDescription = null,
                             modifier = Modifier
                                 .size(18.dp, 13.dp)
-                                .background(Color(0xFF0F1214))
+                                .background(ValDarkBg)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                     }
@@ -229,41 +460,58 @@ fun MatchCard(
                     horizontalArrangement = Arrangement.Center,
                     modifier = Modifier.padding(horizontal = 8.dp)
                 ) {
-                    val scoreBg = Color(0xFF0F1214)
-                    val score1 = match.team1Score.ifEmpty { "0" }
-                    val score2 = match.team2Score.ifEmpty { "0" }
+                    if (match.status == "upcoming") {
+                        Text(
+                            text = "vs",
+                            color = ValGray,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .background(ValDarkBg, RoundedCornerShape(4.dp))
+                                .padding(horizontal = 12.dp, vertical = 4.dp)
+                        )
+                    } else {
+                        val score1 = match.team1Score.ifEmpty { "0" }
+                        val score2 = match.team2Score.ifEmpty { "0" }
+                        val scoreColor = if (match.status == "live") ValRed else Color.White
 
-                    Text(
-                        text = score1,
-                        color = if (match.status == "live") Color(0xFFFF4655) else Color.White,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 15.sp,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .background(scoreBg, RoundedCornerShape(4.dp))
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
+                        Text(
+                            text = score1,
+                            color = scoreColor,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 15.sp,
+                            maxLines = 1,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 28.dp)
+                                .background(ValDarkBg, RoundedCornerShape(4.dp))
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
 
-                    Text(
-                        text = ":",
-                        color = Color(0xFF8F9499),
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                        fontWeight = FontWeight.Bold
-                    )
+                        Text(
+                            text = ":",
+                            color = ValGray,
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                            fontWeight = FontWeight.Bold
+                        )
 
-                    Text(
-                        text = score2,
-                        color = if (match.status == "live") Color(0xFFFF4655) else Color.White,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 15.sp,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .background(scoreBg, RoundedCornerShape(4.dp))
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
+                        Text(
+                            text = score2,
+                            color = scoreColor,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 15.sp,
+                            maxLines = 1,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 28.dp)
+                                .background(ValDarkBg, RoundedCornerShape(4.dp))
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
                 }
 
-                // Team 2 Name & Flag
+                // Team 2 Name & Flag (weight(1f, fill = false) keeps flag visible on long names)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.End,
@@ -275,7 +523,9 @@ fun MatchCard(
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     if (match.flag2 != "un") {
                         Spacer(modifier = Modifier.width(6.dp))
@@ -284,7 +534,7 @@ fun MatchCard(
                             contentDescription = null,
                             modifier = Modifier
                                 .size(18.dp, 13.dp)
-                                .background(Color(0xFF0F1214))
+                                .background(ValDarkBg)
                         )
                     }
                 }
@@ -298,50 +548,70 @@ fun MatchCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Status indicator
                 Row(
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
                 ) {
                     if (match.status == "live") {
                         Box(
                             modifier = Modifier
                                 .size(8.dp)
-                                .background(Color(0xFFFF4655), RoundedCornerShape(4.dp))
+                                .background(ValRed, RoundedCornerShape(4.dp))
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "LIVE",
-                            color = Color(0xFFFF4655),
+                            color = ValRed,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 11.sp
+                            fontSize = 11.sp,
+                            maxLines = 1
                         )
                     } else {
+                        val statusColor = if (match.status == "completed") ValGray else ValCyan
+                        val label = buildString {
+                            append(match.time.ifEmpty { match.status.uppercase() })
+                            if (match.eta.isNotEmpty()) {
+                                append(" • ")
+                                append(match.eta)
+                            }
+                        }
                         Text(
-                            text = match.time,
-                            color = if (match.status == "completed") Color(0xFF8F9499) else Color(0xFFFF4655),
+                            text = label,
+                            color = statusColor,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 11.sp
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
 
-                // Pin button
                 if (match.status == "live" || match.status == "upcoming") {
-                    Button(
-                        onClick = { onPinClick(match) },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFFF4655),
-                            contentColor = Color.White
-                        ),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.height(30.dp)
-                    ) {
-                        Text(
-                            "Pin Live",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    if (isPinned) {
+                        OutlinedButton(
+                            onClick = onUnpinClick,
+                            border = BorderStroke(1.dp, ValRed),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = ValRed),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.height(30.dp)
+                        ) {
+                            Text("Unpin", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    } else {
+                        Button(
+                            onClick = { onPinClick(match) },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = ValRed,
+                                contentColor = Color.White
+                            ),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.height(30.dp)
+                        ) {
+                            Text("Pin Live", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
@@ -353,11 +623,12 @@ fun MatchCard(
                         .fillMaxWidth()
                         .padding(top = 16.dp)
                 ) {
-                    Divider(color = Color(0xFF2E3338), thickness = 1.dp)
+                    HorizontalDivider(color = ValDivider, thickness = 1.dp)
                     Spacer(modifier = Modifier.height(12.dp))
 
                     val detail = viewModel.expandedDetails[match.id]
                     val isDetailLoading = viewModel.detailsLoading[match.id] == true
+                    val hasError = viewModel.detailErrors[match.id] == true
 
                     if (isDetailLoading) {
                         Box(
@@ -367,19 +638,31 @@ fun MatchCard(
                             contentAlignment = Alignment.Center
                         ) {
                             CircularProgressIndicator(
-                                color = Color(0xFFFF4655),
+                                color = ValRed,
                                 modifier = Modifier.size(24.dp)
                             )
                         }
                     } else if (detail != null) {
                         ExpandedMatchDetailView(detail)
-                    } else {
-                        Text(
-                            "Failed to load details. Click card to retry.",
-                            color = Color(0xFF8F9499),
-                            fontSize = 12.sp,
-                            modifier = Modifier.padding(vertical = 8.dp)
-                        )
+                    } else if (hasError) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "Failed to load match details.",
+                                color = ValGray,
+                                fontSize = 12.sp
+                            )
+                            TextButton(
+                                onClick = { viewModel.loadMatchDetail(match.id, forceRetry = true) }
+                            ) {
+                                Text("Retry", color = ValRed, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                        }
                     }
                 }
             }
@@ -387,82 +670,95 @@ fun MatchCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ExpandedMatchDetailView(detail: MatchDetailExpanded) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        // High-res Team Logos header
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        // High-res Team Logos header (only when at least one logo is present)
+        if (detail.team1LogoUrl.isNotEmpty() || detail.team2LogoUrl.isNotEmpty()) {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                if (detail.team1LogoUrl.isNotEmpty()) {
-                    AsyncImage(
-                        model = detail.team1LogoUrl,
-                        contentDescription = null,
-                        modifier = Modifier.size(36.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    if (detail.team1LogoUrl.isNotEmpty()) {
+                        AsyncImage(
+                            model = detail.team1LogoUrl,
+                            contentDescription = null,
+                            modifier = Modifier.size(36.dp)
+                        )
+                    }
+                }
+
+                Text(
+                    "VS",
+                    color = ValRed,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 14.sp
+                )
+
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.CenterEnd
+                ) {
+                    if (detail.team2LogoUrl.isNotEmpty()) {
+                        AsyncImage(
+                            model = detail.team2LogoUrl,
+                            contentDescription = null,
+                            modifier = Modifier.size(36.dp)
+                        )
+                    }
                 }
             }
-
-            Text(
-                "VS",
-                color = Color(0xFFFF4655),
-                fontWeight = FontWeight.Black,
-                fontSize = 14.sp
-            )
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.End,
-                modifier = Modifier.weight(1f)
-            ) {
-                if (detail.team2LogoUrl.isNotEmpty()) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    AsyncImage(
-                        model = detail.team2LogoUrl,
-                        contentDescription = null,
-                        modifier = Modifier.size(36.dp)
-                    )
-                }
-            }
+            Spacer(modifier = Modifier.height(10.dp))
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // Map list scores
+        // Map list scores with wrapping FlowRow (prevents overflow on Bo3/Bo5)
         if (detail.maps.isNotEmpty()) {
             Text(
                 "MAP RESULTS",
-                color = Color(0xFF8F9499),
+                color = ValGray,
                 fontWeight = FontWeight.Bold,
                 fontSize = 10.sp
             )
-            Spacer(modifier = Modifier.height(4.dp))
-            Row(
+            Spacer(modifier = Modifier.height(6.dp))
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 detail.maps.forEach { map ->
                     val isMapLive = map.status == "live"
+                    val isMapUpcoming = map.status == "upcoming"
+                    val bgColor = when {
+                        isMapLive -> ValRed.copy(alpha = 0.16f)
+                        isMapUpcoming -> ValCyan.copy(alpha = 0.12f)
+                        else -> ValDarkBg
+                    }
+                    val fgColor = when {
+                        isMapLive -> ValRed
+                        isMapUpcoming -> ValCyan
+                        else -> Color.White
+                    }
+                    val suffix = when {
+                        isMapLive -> " (LIVE)"
+                        map.duration.isNotEmpty() -> " (${map.duration})"
+                        else -> ""
+                    }
                     Box(
                         modifier = Modifier
-                            .background(
-                                if (isMapLive) Color(0xFFFF4655).copy(alpha = 0.15f) else Color(0xFF0F1214),
-                                RoundedCornerShape(6.dp)
-                            )
+                            .background(bgColor, RoundedCornerShape(6.dp))
                             .padding(horizontal = 8.dp, vertical = 6.dp)
                     ) {
                         Text(
-                            text = "${map.name.uppercase()}: ${map.score1}-${map.score2}${if (isMapLive) " (LIVE)" else ""}",
-                            color = if (isMapLive) Color(0xFFFF4655) else Color.White,
+                            text = "${map.name.uppercase()}: ${map.score1}-${map.score2}$suffix",
+                            color = fgColor,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -472,43 +768,47 @@ fun ExpandedMatchDetailView(detail: MatchDetailExpanded) {
             Spacer(modifier = Modifier.height(16.dp))
         }
 
-        // Scoreboard Player stats
-        Text(
-            "OVERALL PLAYER STATS",
-            color = Color(0xFF8F9499),
-            fontWeight = FontWeight.Bold,
-            fontSize = 10.sp
-        )
-        Spacer(modifier = Modifier.height(6.dp))
+        // Player stats (only show table when stats exist)
+        if (detail.team1Players.isNotEmpty() || detail.team2Players.isNotEmpty()) {
+            Text(
+                "OVERALL PLAYER STATS",
+                color = ValGray,
+                fontWeight = FontWeight.Bold,
+                fontSize = 10.sp
+            )
+            Spacer(modifier = Modifier.height(6.dp))
 
-        // Stats Table Header
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Color(0xFF0F1214), RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
-                .padding(vertical = 6.dp, horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("PLAYER", color = Color(0xFF8F9499), fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(2.5f))
-            Text("AGENT", color = Color(0xFF8F9499), fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
-            Text("KDA", color = Color(0xFF8F9499), fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.8f), textAlign = TextAlign.Center)
-            Text("ACS", color = Color(0xFF8F9499), fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.2f), textAlign = TextAlign.Center)
-            Text("RATING", color = Color(0xFF8F9499), fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.2f), textAlign = TextAlign.End)
-        }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ValDarkBg, RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+                    .padding(vertical = 6.dp, horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("PLAYER", color = ValGray, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(2.5f))
+                Text("AGENT", color = ValGray, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                Text("KDA", color = ValGray, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.8f), textAlign = TextAlign.Center)
+                Text("ACS", color = ValGray, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.2f), textAlign = TextAlign.Center)
+                Text("RATING", color = ValGray, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.2f), textAlign = TextAlign.End)
+            }
 
-        // Team 1 players
-        detail.team1Players.forEachIndexed { idx, player ->
-            val bg = if (idx % 2 == 0) Color(0xFF1F2326) else Color(0xFF191C1E)
-            PlayerStatRow(player = player, bg = bg)
-        }
+            detail.team1Players.forEachIndexed { idx, player ->
+                val bg = if (idx % 2 == 0) ValCardBg else ValCardAltBg
+                PlayerStatRow(player = player, bg = bg)
+            }
 
-        // Spacer between teams
-        Box(modifier = Modifier.height(4.dp).fillMaxWidth().background(Color(0xFF0F1214)))
+            Box(modifier = Modifier.height(4.dp).fillMaxWidth().background(ValDarkBg))
 
-        // Team 2 players
-        detail.team2Players.forEachIndexed { idx, player ->
-            val bg = if (idx % 2 == 0) Color(0xFF1F2326) else Color(0xFF191C1E)
-            PlayerStatRow(player = player, bg = bg)
+            detail.team2Players.forEachIndexed { idx, player ->
+                val bg = if (idx % 2 == 0) ValCardBg else ValCardAltBg
+                PlayerStatRow(player = player, bg = bg)
+            }
+        } else {
+            Text(
+                "Player stats are not available yet.",
+                color = ValGray,
+                fontSize = 11.sp
+            )
         }
     }
 }
@@ -522,7 +822,6 @@ fun PlayerStatRow(player: PlayerStats, bg: Color) {
             .padding(vertical = 8.dp, horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Player details
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.weight(2.5f)
@@ -536,58 +835,60 @@ fun PlayerStatRow(player: PlayerStats, bg: Color) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false)
             )
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(
-                player.team.uppercase(),
-                color = Color(0xFF8F9499),
-                fontSize = 8.sp,
-                fontWeight = FontWeight.Medium
-            )
+            if (player.team.isNotEmpty()) {
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    player.team.uppercase(),
+                    color = ValGray,
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1
+                )
+            }
         }
 
-        // Agent Icon
         Box(
             modifier = Modifier.weight(1f),
             contentAlignment = Alignment.Center
         ) {
-            if (player.agent.isNotEmpty()) {
+            if (player.agentIconUrl.isNotEmpty()) {
                 AsyncImage(
-                    model = "https://www.vlr.gg/img/vlr/agents/${player.agent}.png",
+                    model = player.agentIconUrl,
                     contentDescription = player.agent,
                     modifier = Modifier
                         .size(18.dp)
-                        .background(Color(0xFF0F1214), RoundedCornerShape(9.dp))
+                        .background(ValDarkBg, RoundedCornerShape(9.dp))
                 )
             } else {
-                Text("-", color = Color(0xFF8F9499), fontSize = 11.sp)
+                Text("-", color = ValGray, fontSize = 11.sp)
             }
         }
 
-        // KDA
         Text(
             text = "${player.kills}/${player.deaths}/${player.assists}",
             color = Color.White,
             fontSize = 10.sp,
             fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
             modifier = Modifier.weight(1.8f),
             textAlign = TextAlign.Center
         )
 
-        // ACS
         Text(
-            text = player.acs,
+            text = player.acs.ifEmpty { "-" },
             color = Color.White,
             fontSize = 10.sp,
+            maxLines = 1,
             modifier = Modifier.weight(1.2f),
             textAlign = TextAlign.Center
         )
 
-        // Rating
         Text(
-            text = player.rating.ifEmpty { "0.00" },
-            color = Color(0xFFFF4655),
+            text = player.rating.ifEmpty { "-" },
+            color = ValRed,
             fontSize = 11.sp,
             fontWeight = FontWeight.Black,
+            maxLines = 1,
             modifier = Modifier.weight(1.2f),
             textAlign = TextAlign.End
         )
@@ -595,7 +896,7 @@ fun PlayerStatRow(player: PlayerStats, bg: Color) {
 }
 
 @Composable
-fun EmptyState(tab: String) {
+fun EmptyState(tab: String, searchQuery: String = "") {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -606,7 +907,7 @@ fun EmptyState(tab: String) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                "No Matches Found",
+                if (searchQuery.isNotEmpty()) "No Search Results" else "No Matches Found",
                 color = Color.White,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
@@ -614,8 +915,12 @@ fun EmptyState(tab: String) {
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                "There are no $tab matches scheduled on VLR.gg currently.",
-                color = Color(0xFF8F9499),
+                if (searchQuery.isNotEmpty()) {
+                    "No $tab matches found for \"$searchQuery\"."
+                } else {
+                    "There are no $tab matches scheduled on VLR.gg currently."
+                },
+                color = ValGray,
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center
             )
@@ -636,7 +941,7 @@ fun ErrorState(message: String, onRetry: () -> Unit) {
         ) {
             Text(
                 "Connection Error",
-                color = Color(0xFFFF4655),
+                color = ValRed,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center
@@ -644,7 +949,7 @@ fun ErrorState(message: String, onRetry: () -> Unit) {
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 message,
-                color = Color(0xFF8F9499),
+                color = ValGray,
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center
             )
@@ -652,7 +957,7 @@ fun ErrorState(message: String, onRetry: () -> Unit) {
             Button(
                 onClick = onRetry,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFFFF4655)
+                    containerColor = ValRed
                 )
             ) {
                 Text("Retry", fontWeight = FontWeight.Bold)

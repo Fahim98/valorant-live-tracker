@@ -13,14 +13,18 @@ data class MatchItem(
     val status: String,
     val event: String,
     val flag1: String,
-    val flag2: String
+    val flag2: String,
+    val stage: String = "",
+    val eta: String = "",
+    val eventIconUrl: String = ""
 )
 
 data class MapScore(
     val name: String,
     val score1: Int,
     val score2: Int,
-    val status: String // "live", "completed"
+    val status: String, // "live", "completed", "upcoming"
+    val duration: String = ""
 )
 
 data class PlayerStats(
@@ -31,7 +35,8 @@ data class PlayerStats(
     val acs: String,
     val kills: Int,
     val deaths: Int,
-    val assists: Int
+    val assists: Int,
+    val agentIconUrl: String = ""
 )
 
 data class MatchDetailExpanded(
@@ -54,65 +59,105 @@ data class MatchDetail(
 
 object MatchParser {
 
+    private val REGION_TO_UN = setOf("ap", "la", "na", "sea", "oce", "int", "emea", "gc")
+
     private fun cleanTextNode(element: Element?): String {
         if (element == null) return ""
-        val textNode = element.textNodes().firstOrNull()?.text()?.trim()
+        val textNode = element.textNodes().firstOrNull { it.text().isNotBlank() }?.text()?.trim()
         if (!textNode.isNullOrEmpty()) {
             return textNode
         }
         return element.text().trim()
     }
 
-    private fun parseFlagCode(element: Element?): String {
+    private fun extractPlayerName(linkElement: Element?): String {
+        if (linkElement == null) return ""
+        val textOf = linkElement.selectFirst(".text-of")?.text()?.trim()
+        if (!textOf.isNullOrEmpty()) return textOf
+
+        val clone = linkElement.clone()
+        clone.select(".ge-text-light").remove()
+        return clone.text().replace(Regex("\\s+"), " ").trim()
+    }
+
+    private fun extractEventName(eventElement: Element?): String {
+        if (eventElement == null) return ""
+        val clone = eventElement.clone()
+        clone.select(".match-item-event-series").remove()
+        return clone.text().replace(Regex("\\s+"), " ").trim()
+    }
+
+    internal fun parseFlagCode(element: Element?): String {
         val flagSpan = element?.selectFirst(".flag") ?: return "un"
-        val classAttr = flagSpan.attr("class") ?: return "un"
-        val parts = classAttr.split("\\s+".toRegex())
+        val classAttr = flagSpan.attr("class")
+        val parts = classAttr.split(Regex("\\s+"))
         for (part in parts) {
             if (part.startsWith("mod-") && part.length > 4) {
-                return part.substring(4)
+                val code = part.substring(4).lowercase()
+                return when {
+                    code in REGION_TO_UN -> "un"
+                    code == "en" -> "gb-eng"
+                    else -> code
+                }
             }
         }
         return "un"
     }
 
-    private fun normalizeUrl(url: String?): String {
-        if (url.isNullOrEmpty()) return ""
+    internal fun normalizeUrl(url: String?): String {
+        if (url.isNullOrBlank()) return ""
+        val trimmed = url.trim()
         return when {
-            url.startsWith("https:") -> url
-            url.startsWith("http:") -> url
-            url.startsWith("//") -> "https:$url"
-            else -> "https://www.vlr.gg$url"
+            trimmed.startsWith("https:") -> trimmed
+            trimmed.startsWith("http:") -> trimmed
+            trimmed.startsWith("//") -> "https:$trimmed"
+            trimmed.startsWith("/") -> "https://www.vlr.gg$trimmed"
+            else -> "https://www.vlr.gg/$trimmed"
         }
     }
 
     fun parseMatches(html: String): List<MatchItem> {
         val matches = mutableListOf<MatchItem>()
+        val seenIds = HashSet<String>()
         try {
             val doc = Jsoup.parse(html)
             val cards = doc.select(".match-item")
             for (card in cards) {
-                val href = card.attr("href") ?: continue
-                val matchId = href.split("/").filter { it.isNotEmpty() }.firstOrNull() ?: continue
+                val href = card.attr("href")
+                if (href.isBlank()) continue
+                val matchId = href.split("/").firstOrNull { it.isNotEmpty() } ?: continue
+                if (!seenIds.add(matchId)) continue
 
+                val rawStatus = card.selectFirst(".ml-status")?.text()?.trim()?.lowercase() ?: ""
                 val status = when {
-                    card.hasClass("mod-live") -> "live"
-                    card.hasClass("mod-completed") -> "completed"
+                    card.hasClass("mod-live") || rawStatus.contains("live") -> "live"
+                    card.hasClass("mod-completed") ||
+                        rawStatus.contains("completed") ||
+                        rawStatus.contains("final") -> "completed"
                     else -> "upcoming"
                 }
 
                 val time = card.selectFirst(".match-item-time")?.text()?.trim() ?: ""
-                val event = card.selectFirst(".match-item-event")?.text()?.trim() ?: ""
+                val eta = card.selectFirst(".ml-eta")?.text()?.trim() ?: ""
+                val stage = card.selectFirst(".match-item-event-series")
+                    ?.text()
+                    ?.replace(Regex("\\s+"), " ")
+                    ?.trim() ?: ""
+                val event = extractEventName(card.selectFirst(".match-item-event"))
+                val eventIconUrl = normalizeUrl(card.selectFirst(".match-item-icon img")?.attr("src"))
 
                 val teamElements = card.select(".match-item-vs-team")
                 if (teamElements.size < 2) continue
 
                 val team1Name = cleanTextNode(teamElements[0].selectFirst(".match-item-vs-team-name"))
+                    .ifEmpty { "TBD" }
                 val team1Score = teamElements[0].selectFirst(".match-item-vs-team-score")?.text()?.trim() ?: ""
-                val flag1 = parseFlagCode(teamElements[0].selectFirst(".match-item-vs-team-name"))
+                val flag1 = parseFlagCode(teamElements[0])
 
                 val team2Name = cleanTextNode(teamElements[1].selectFirst(".match-item-vs-team-name"))
+                    .ifEmpty { "TBD" }
                 val team2Score = teamElements[1].selectFirst(".match-item-vs-team-score")?.text()?.trim() ?: ""
-                val flag2 = parseFlagCode(teamElements[1].selectFirst(".match-item-vs-team-name"))
+                val flag2 = parseFlagCode(teamElements[1])
 
                 matches.add(
                     MatchItem(
@@ -125,7 +170,10 @@ object MatchParser {
                         status = status,
                         event = event,
                         flag1 = flag1,
-                        flag2 = flag2
+                        flag2 = flag2,
+                        stage = stage,
+                        eta = eta,
+                        eventIconUrl = eventIconUrl
                     )
                 )
             }
@@ -146,30 +194,33 @@ object MatchParser {
             val t2LogoImg = doc.selectFirst(".match-header-link.mod-2 img")
             val team2LogoUrl = normalizeUrl(t2LogoImg?.attr("src"))
 
-            // 2. Extract Maps List & Scores
+            // 2. Extract Maps List & Scores (skip "all" overall tab)
             val maps = mutableListOf<MapScore>()
-            val mapHeaders = doc.select(".vm-stats-game-header")
-            for (header in mapHeaders) {
-                val mapName = header.selectFirst(".map span")?.text()?.trim() ?: continue
-                val teamScores = header.select(".score")
-                if (teamScores.size < 2) continue
-                val score1 = teamScores[0].text().trim().toIntOrNull() ?: 0
-                val score2 = teamScores[1].text().trim().toIntOrNull() ?: 0
-                val isLive = header.selectFirst(".live-tag") != null || header.hasClass("mod-live")
-                
-                maps.add(
-                    MapScore(
-                        name = mapName,
-                        score1 = score1,
-                        score2 = score2,
-                        status = if (isLive) "live" else "completed"
-                    )
-                )
+            val gameContainers = doc.select(".vm-stats-game")
+            val mapContainers = if (gameContainers.isNotEmpty()) {
+                gameContainers.filter {
+                    val gid = it.attr("data-game-id")
+                    gid.isNotEmpty() && gid != "all"
+                }
+            } else {
+                emptyList()
+            }
+
+            if (mapContainers.isNotEmpty()) {
+                for (container in mapContainers) {
+                    val header = container.selectFirst(".vm-stats-game-header") ?: continue
+                    parseMapHeader(header, container)?.let { maps.add(it) }
+                }
+            } else {
+                for (header in doc.select(".vm-stats-game-header")) {
+                    parseMapHeader(header, null)?.let { maps.add(it) }
+                }
             }
 
             // 3. Extract Player Stats from the "All Maps" Overview (tab data-game-id="all")
             val overviewSection = doc.selectFirst(".vm-stats-game[data-game-id=all]")
-            val playerTables = overviewSection?.select(".wf-table-inset") ?: doc.select(".wf-table-inset")
+            val playerTables = overviewSection?.select(".wf-table-inset")
+                ?: doc.select(".vm-stats-game .wf-table-inset").ifEmpty { doc.select(".wf-table-inset") }
 
             val team1Players = mutableListOf<PlayerStats>()
             val team2Players = mutableListOf<PlayerStats>()
@@ -193,39 +244,84 @@ object MatchParser {
         }
     }
 
+    private fun parseMapHeader(header: Element, container: Element?): MapScore? {
+        val mapName = cleanTextNode(header.selectFirst(".map span"))
+            .ifEmpty { cleanTextNode(header.selectFirst(".map")) }
+        if (mapName.isEmpty()) return null
+
+        val teamElements = header.select(".team")
+        val scoreElements = if (teamElements.size >= 2) {
+            listOfNotNull(
+                teamElements[0].selectFirst(".score"),
+                teamElements[1].selectFirst(".score")
+            )
+        } else {
+            header.select(".score")
+        }
+        if (scoreElements.size < 2) return null
+
+        val score1Text = scoreElements[0].text().trim()
+        val score2Text = scoreElements[1].text().trim()
+        if (mapName.equals("tbd", ignoreCase = true) && score1Text.isEmpty() && score2Text.isEmpty()) {
+            return null
+        }
+
+        val score1 = score1Text.toIntOrNull() ?: 0
+        val score2 = score2Text.toIntOrNull() ?: 0
+        val t1Win = scoreElements[0].hasClass("mod-win")
+        val t2Win = scoreElements[1].hasClass("mod-win")
+        val hasLiveIndicator =
+            header.selectFirst(".live-tag") != null ||
+                header.hasClass("mod-live") ||
+                container?.selectFirst(".live-tag") != null
+
+        val status = when {
+            t1Win || t2Win -> "completed"
+            score1 > 0 || score2 > 0 || hasLiveIndicator -> "live"
+            else -> "upcoming"
+        }
+
+        val rawDuration = header.selectFirst(".map-duration")?.text()?.trim() ?: ""
+        val duration = if (rawDuration == "-") "" else rawDuration
+
+        return MapScore(
+            name = mapName,
+            score1 = score1,
+            score2 = score2,
+            status = status,
+            duration = duration
+        )
+    }
+
     fun parseMatchDetail(html: String, matchId: String): MatchDetail? {
         return try {
             val doc = Jsoup.parse(html)
-            
-            // Extract Team 1 Name
+
             val t1Link = doc.selectFirst(".match-header-link.mod-1")
             val t1Title = t1Link?.selectFirst(".wf-title-med")
             val team1Name = cleanTextNode(t1Title).ifEmpty { "Team 1" }
 
-            // Extract Team 2 Name
             val t2Link = doc.selectFirst(".match-header-link.mod-2")
             val t2Title = t2Link?.selectFirst(".wf-title-med")
             val team2Name = cleanTextNode(t2Title).ifEmpty { "Team 2" }
 
-            // Extract status
             val scoreBox = doc.selectFirst(".match-header-vs-score")
             val statusBox = scoreBox?.selectFirst(".match-header-vs-note")
             val statusText = statusBox?.text()?.trim()?.lowercase() ?: "upcoming"
             val status = when {
-                statusText.contains("final") -> "completed"
+                statusText.contains("final") || statusText.contains("completed") -> "completed"
                 statusText.contains("live") -> "live"
                 else -> "upcoming"
             }
 
-            // Extract scores
             val jsSpoiler = scoreBox?.selectFirst(".js-spoiler")
             var score1 = 0
             var score2 = 0
             if (jsSpoiler != null) {
-                val scoreParts = jsSpoiler.text().split("-").map { it.trim() }
-                if (scoreParts.size >= 2) {
-                    score1 = scoreParts[0].toIntOrNull() ?: 0
-                    score2 = scoreParts[1].toIntOrNull() ?: 0
+                val numbers = Regex("\\d+").findAll(jsSpoiler.text()).map { it.value.toInt() }.toList()
+                if (numbers.size >= 2) {
+                    score1 = numbers[0]
+                    score2 = numbers[1]
                 }
             }
 
@@ -249,18 +345,29 @@ object MatchParser {
             if (row.selectFirst("td") == null) continue
 
             val nameElement = row.selectFirst(".mod-player") ?: continue
-            val playerName = cleanTextNode(nameElement.selectFirst("a"))
+            val playerName = extractPlayerName(nameElement.selectFirst("a"))
             val teamAbbr = nameElement.selectFirst(".ge-text-light")?.text()?.trim() ?: ""
 
-            // Agent name parsing (handles titles, alts, and image path fallback)
             val agentImg = row.selectFirst(".mod-agents img")
-            var agentName = agentImg?.attr("title") ?: agentImg?.attr("alt") ?: ""
-            if (agentName.isEmpty()) {
-                val src = agentImg?.attr("src") ?: ""
-                val lastSlash = src.lastIndexOf('/')
-                val lastDot = src.lastIndexOf('.')
-                if (lastSlash != -1 && lastDot != -1 && lastDot > lastSlash) {
-                    agentName = src.substring(lastSlash + 1, lastDot)
+            val srcAttr = agentImg?.attr("src") ?: ""
+            var agentName = agentImg?.attr("title")?.takeIf { it.isNotEmpty() }
+                ?: agentImg?.attr("alt")?.takeIf { it.isNotEmpty() }
+                ?: ""
+
+            if (agentName.isEmpty() && srcAttr.isNotEmpty()) {
+                val lastSlash = srcAttr.lastIndexOf('/')
+                val lastDot = srcAttr.lastIndexOf('.')
+                if (lastSlash != -1 && lastDot > lastSlash) {
+                    agentName = srcAttr.substring(lastSlash + 1, lastDot)
+                }
+            }
+
+            val normalizedAgentSlug = agentName.lowercase().replace("/", "").replace(" ", "")
+            val agentIconUrl = normalizeUrl(srcAttr).ifEmpty {
+                if (normalizedAgentSlug.isNotEmpty()) {
+                    "https://www.vlr.gg/img/vlr/game/agents/$normalizedAgentSlug.png"
+                } else {
+                    ""
                 }
             }
 
@@ -279,7 +386,8 @@ object MatchParser {
                     acs = acs,
                     kills = kills,
                     deaths = deaths,
-                    assists = assists
+                    assists = assists,
+                    agentIconUrl = agentIconUrl
                 )
             )
         }
