@@ -17,8 +17,8 @@ Keep track of live, upcoming, and finished VALORANT tournament matches from **VL
 
 ### How to Install (No Coding Tools Needed)
 1. **Download the files:**
-   - Scroll to the top of this GitHub page, click the green **`<> Code`** button, and choose **Download ZIP**.
-   - Find the downloaded `.zip` file (usually in your **Downloads** folder), right-click it, and choose **Extract All...** (or unzip it).
+   - **Fastest way:** Download **`valorant-live-tracker-extension.zip`** from the [Releases](https://github.com/Fahim98/valorant-live-tracker/releases/latest) page and extract it.
+   - **Or from the repo:** Scroll to the top of this GitHub page, click the green **`<> Code`** button, choose **Download ZIP**, right-click the downloaded file, and choose **Extract All...** (or unzip it).
 2. **Open your browser's Extensions page:**
    - **Chrome:** Type `chrome://extensions` in the address bar and press **Enter**.
    - **Edge:** Type `edge://extensions` in the address bar and press **Enter**.
@@ -27,7 +27,8 @@ Keep track of live, upcoming, and finished VALORANT tournament matches from **VL
    - Look for the **Developer mode** toggle switch (usually in the top-right corner of Chrome, or bottom-left in Edge) and turn it **ON**.
 4. **Load the extension folder:**
    - Click the **Load unpacked** button (top-left).
-   - Open the unzipped `valorant-live-tracker` folder and select the **`extension`** folder inside it (make sure you select `extension`, not the outer folder).
+   - If you downloaded from **Releases**, select the extracted `valorant-live-tracker-extension` folder.
+   - If you downloaded the full repository ZIP, open the unzipped `valorant-live-tracker` folder and select the **`extension`** folder inside it (make sure you select `extension`, not the outer folder).
 5. **Pin it to your toolbar:**
    - Click the **puzzle piece icon** at the top-right of your browser, find **VALORANT Live Esports Tracker**, and click the **Pin** icon so it stays visible.
 
@@ -48,8 +49,9 @@ Keep track of live, upcoming, and finished VALORANT tournament matches from **VL
 ### How to Install on Your Phone (Easy Way)
 
 #### Step 1: Get the APK file onto your phone
-- **Option A — Download directly on your phone (if a Release APK is posted):**
-  Open the **Releases** page on GitHub from your phone's browser and download the `.apk` file.
+- **Option A — Download directly on your phone (Recommended):**
+  Open the [Releases](https://github.com/Fahim98/valorant-live-tracker/releases/latest) page on GitHub from your phone's browser and download **`app-release.apk`**.
+  *(Note: If you have `v1.1.2` or earlier installed, uninstall the old app first before installing `v1.2.0`+ because the release signing key was updated.)*
 - **Option B — Copy from a computer:**
   If you built the APK on a PC (`app-debug.apk` or `app-release.apk`), plug your phone into your PC with a USB cable (choose **File Transfer** on your phone) and copy the `.apk` file into your phone's **Downloads** folder.
 
