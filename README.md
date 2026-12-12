@@ -19,7 +19,6 @@ Keep track of live, upcoming, and finished VALORANT tournament matches from **VL
 1. **Download the files:**
    - Scroll to the top of this GitHub page, click the green **`<> Code`** button, and choose **Download ZIP**.
    - Find the downloaded `.zip` file (usually in your **Downloads** folder), right-click it, and choose **Extract All...** (or unzip it).
-   > *Tip for developers:* You can also run `git clone https://github.com/Fahim98/valorant-live-tracker.git` in a terminal.
 2. **Open your browser's Extensions page:**
    - **Chrome:** Type `chrome://extensions` in the address bar and press **Enter**.
    - **Edge:** Type `edge://extensions` in the address bar and press **Enter**.
