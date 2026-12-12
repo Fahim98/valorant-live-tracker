@@ -70,6 +70,19 @@ class MatchParserTest {
     }
 
     @Test
+    fun parseMatchDetail_preservesFallbackTeamNamesWhenHeaderMissing() {
+        val detail = MatchParser.parseMatchDetail(
+            html = "<div>No header</div>",
+            matchId = "999",
+            fallbackTeam1 = "Sentinels",
+            fallbackTeam2 = "Paper Rex"
+        )
+        assertNotNull(detail)
+        assertEquals("Sentinels", detail?.team1Name)
+        assertEquals("Paper Rex", detail?.team2Name)
+    }
+
+    @Test
     fun parseMatchDetailExpanded_detectsLiveCompletedMapsAndAgentUrl() {
         val html = """
             <div class="match-header-link mod-1"><img src="//owcdn.net/img/t1.png" /></div>

@@ -21,8 +21,12 @@ if (typeof chrome !== 'undefined' && chrome.runtime) {
 
   chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     if (request.action === 'trackMatch') {
-      chrome.storage.local.set({ trackedMatchId: request.matchId, lastState: null }, () => {
+      const initialState = request.initialState || null;
+      chrome.storage.local.set({ trackedMatchId: request.matchId, lastState: initialState }, () => {
         console.log(`Now tracking match: ${request.matchId}`);
+        if (initialState) {
+          updateBadge(initialState);
+        }
         ensurePollingAlarm();
         pollTrackedMatch();
         sendResponse({ success: true });
@@ -96,7 +100,11 @@ async function pollTrackedMatch() {
     }
 
     const html = await response.text();
-    const parsedState = parseMatchHtml(html, matchId);
+    const fallbackNames =
+      data.lastState && data.lastState.matchId === matchId
+        ? { team1Name: data.lastState.team1Name, team2Name: data.lastState.team2Name }
+        : {};
+    const parsedState = parseMatchHtml(html, matchId, fallbackNames);
 
     // Re-check trackedMatchId in case user untracked while request was in flight
     const latest = await chrome.storage.local.get(['trackedMatchId']);
@@ -125,13 +133,15 @@ function cleanTeamName(name) {
 }
 
 // Regex parser for match page HTML
-function parseMatchHtml(html, matchId) {
+function parseMatchHtml(html, matchId, fallbackNames = {}) {
   try {
     const t1Match = html.match(/class="[^"]*match-header-link[^"]*mod-1[\s\S]*?<div class="wf-title-med[^"]*">([\s\S]*?)<\/div>/i);
-    const team1Name = t1Match ? cleanTeamName(t1Match[1]) : 'Team 1';
+    const parsedT1 = t1Match ? cleanTeamName(t1Match[1]) : '';
+    const team1Name = parsedT1 || fallbackNames.team1Name || 'Team 1';
 
     const t2Match = html.match(/class="[^"]*match-header-link[^"]*mod-2[\s\S]*?<div class="wf-title-med[^"]*">([\s\S]*?)<\/div>/i);
-    const team2Name = t2Match ? cleanTeamName(t2Match[1]) : 'Team 2';
+    const parsedT2 = t2Match ? cleanTeamName(t2Match[1]) : '';
+    const team2Name = parsedT2 || fallbackNames.team2Name || 'Team 2';
 
     const statusBox = html.match(/<div class="match-header-vs-score">[\s\S]*?<div class="match-header-vs-note">([\s\S]*?)<\/div>/i);
     let status = statusBox ? statusBox[1].trim().toLowerCase() : 'upcoming';

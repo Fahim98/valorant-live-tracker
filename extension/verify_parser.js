@@ -107,6 +107,20 @@ assert.deepStrictEqual(upcoming, {
 });
 console.log('PASS: parseMatchHtml handles upcoming match');
 
+const fallback = parseMatchHtml('<div>Unrecognized markup</div>', '77777', {
+  team1Name: 'Sentinels',
+  team2Name: 'LOUD'
+});
+assert.deepStrictEqual(fallback, {
+  matchId: '77777',
+  team1Name: 'Sentinels',
+  team2Name: 'LOUD',
+  score1: 0,
+  score2: 0,
+  status: 'upcoming'
+});
+console.log('PASS: parseMatchHtml preserves fallback team names');
+
 // 3. Verify popup URL and flag normalization helpers
 assert.strictEqual(normalizeVlrUrl('/img/vlr/tmp/vlr.png'), 'https://www.vlr.gg/img/vlr/tmp/vlr.png');
 assert.strictEqual(normalizeVlrUrl('//owcdn.net/img/logo.png'), 'https://owcdn.net/img/logo.png');

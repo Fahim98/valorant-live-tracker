@@ -51,6 +51,7 @@ class FloatingScoreService : Service() {
     private lateinit var windowManager: WindowManager
     private lateinit var floatingView: View
     private lateinit var layoutParams: WindowManager.LayoutParams
+    private var isViewAdded = false
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var updateJob: Job? = null
 
@@ -71,9 +72,9 @@ class FloatingScoreService : Service() {
         }
 
         val matchId = intent?.getStringExtra("match_id")
-        if (!matchId.isNullOrEmpty() && ::floatingView.isInitialized && floatingView.isAttachedToWindow) {
-            val team1 = intent.getStringExtra("team1") ?: "TEAM 1"
-            val team2 = intent.getStringExtra("team2") ?: "TEAM 2"
+        if (!matchId.isNullOrEmpty() && isViewAdded) {
+            val team1 = intent.getStringExtra("team1")?.takeIf { it.isNotBlank() } ?: "TEAM 1"
+            val team2 = intent.getStringExtra("team2")?.takeIf { it.isNotBlank() } ?: "TEAM 2"
             val status = intent.getStringExtra("status") ?: "upcoming"
             val rawScore = intent.getStringExtra("score") ?: ""
             val scoreText = if (status == "upcoming" || rawScore.isBlank()) "vs" else rawScore
@@ -90,7 +91,7 @@ class FloatingScoreService : Service() {
             )
 
             updateJob?.cancel()
-            startUpdatingScore(matchId)
+            startUpdatingScore(matchId, fallbackTeam1 = team1, fallbackTeam2 = team2)
         }
 
         return START_NOT_STICKY
@@ -225,6 +226,7 @@ class FloatingScoreService : Service() {
             }
 
             windowManager.addView(floatingView, layoutParams)
+            isViewAdded = true
 
             val scaleUp = ScaleAnimation(
                 0f, 1f, 0f, 1f,
@@ -254,7 +256,7 @@ class FloatingScoreService : Service() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        if (!::floatingView.isInitialized || !floatingView.isAttachedToWindow) return
+        if (!isViewAdded || !::floatingView.isInitialized || !floatingView.isAttachedToWindow) return
         val (screenWidth, screenHeight) = getScreenBounds()
         val maxX = (screenWidth - floatingView.width).coerceAtLeast(0)
         val maxY = (screenHeight - floatingView.height).coerceAtLeast(0)
@@ -263,20 +265,33 @@ class FloatingScoreService : Service() {
         windowManager.updateViewLayout(floatingView, layoutParams)
     }
 
-    private fun startUpdatingScore(matchId: String) {
+    private fun startUpdatingScore(
+        matchId: String,
+        fallbackTeam1: String,
+        fallbackTeam2: String
+    ) {
         updateJob = serviceScope.launch {
             while (isActive) {
                 var isCompleted = false
                 try {
                     val request = Request.Builder()
                         .url("https://www.vlr.gg/$matchId/match-page")
+                        .header(
+                            "User-Agent",
+                            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+                        )
                         .build()
 
                     HttpClientProvider.client.newCall(request).execute().use { response ->
                         if (response.isSuccessful) {
                             val html = response.body?.string()
                             if (html != null) {
-                                val detail = MatchParser.parseMatchDetail(html, matchId)
+                                val detail = MatchParser.parseMatchDetail(
+                                    html = html,
+                                    matchId = matchId,
+                                    fallbackTeam1 = fallbackTeam1,
+                                    fallbackTeam2 = fallbackTeam2
+                                )
                                 if (detail != null) {
                                     isCompleted = detail.status == "completed"
                                     val scoreText = if (detail.status == "upcoming") {
@@ -310,7 +325,7 @@ class FloatingScoreService : Service() {
     }
 
     private fun updateUi(detail: MatchDetail, scoreText: String) {
-        if (!::floatingView.isInitialized || !floatingView.isAttachedToWindow) return
+        if (!isViewAdded || !::floatingView.isInitialized) return
         applyScoreboardUi(detail.team1Name, detail.team2Name, scoreText, detail.status)
     }
 
@@ -348,8 +363,12 @@ class FloatingScoreService : Service() {
         updateJob?.cancel()
         serviceScope.cancel()
         PinnedMatchState.clear()
-        if (::floatingView.isInitialized && ::windowManager.isInitialized && floatingView.isAttachedToWindow) {
-            windowManager.removeView(floatingView)
+        if (isViewAdded && ::floatingView.isInitialized && ::windowManager.isInitialized) {
+            isViewAdded = false
+            try {
+                windowManager.removeViewImmediate(floatingView)
+            } catch (_: Exception) {
+            }
         }
     }
 }

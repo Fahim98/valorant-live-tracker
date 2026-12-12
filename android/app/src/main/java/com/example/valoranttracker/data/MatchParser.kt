@@ -293,17 +293,22 @@ object MatchParser {
         )
     }
 
-    fun parseMatchDetail(html: String, matchId: String): MatchDetail? {
+    fun parseMatchDetail(
+        html: String,
+        matchId: String,
+        fallbackTeam1: String = "Team 1",
+        fallbackTeam2: String = "Team 2"
+    ): MatchDetail? {
         return try {
             val doc = Jsoup.parse(html)
 
             val t1Link = doc.selectFirst(".match-header-link.mod-1")
             val t1Title = t1Link?.selectFirst(".wf-title-med")
-            val team1Name = cleanTextNode(t1Title).ifEmpty { "Team 1" }
+            val team1Name = cleanTextNode(t1Title).ifEmpty { fallbackTeam1 }
 
             val t2Link = doc.selectFirst(".match-header-link.mod-2")
             val t2Title = t2Link?.selectFirst(".wf-title-med")
-            val team2Name = cleanTextNode(t2Title).ifEmpty { "Team 2" }
+            val team2Name = cleanTextNode(t2Title).ifEmpty { fallbackTeam2 }
 
             val scoreBox = doc.selectFirst(".match-header-vs-score")
             val statusBox = scoreBox?.selectFirst(".match-header-vs-note")

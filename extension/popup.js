@@ -497,7 +497,7 @@ function renderMatches() {
 
     pinBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      toggleTrackMatch(m.id, isPinned);
+      toggleTrackMatch(m, isPinned);
     });
 
     openLink.addEventListener('click', (e) => {
@@ -512,10 +512,20 @@ function renderMatches() {
   });
 }
 
-// Toggle Tracking for a match ID
-function toggleTrackMatch(matchId, isCurrentlyPinned) {
+// Toggle Tracking for a match
+function toggleTrackMatch(match, isCurrentlyPinned) {
+  const matchId = match.id;
   const action = isCurrentlyPinned ? 'untrackMatch' : 'trackMatch';
-  chrome.runtime.sendMessage({ action, matchId }, (response) => {
+  const initialState = isCurrentlyPinned ? null : {
+    matchId,
+    team1Name: match.team1.name,
+    team2Name: match.team2.name,
+    score1: parseInt(match.team1.score, 10) || 0,
+    score2: parseInt(match.team2.score, 10) || 0,
+    status: match.status
+  };
+
+  chrome.runtime.sendMessage({ action, matchId, initialState }, (response) => {
     if (chrome.runtime.lastError) {
       console.error('Error toggling track:', chrome.runtime.lastError);
       return;
@@ -527,6 +537,8 @@ function toggleTrackMatch(matchId, isCurrentlyPinned) {
         trackedBanner.classList.add('hidden');
       } else {
         trackedMatchId = matchId;
+        lastTrackedState = initialState;
+        updateTrackedBanner(initialState);
       }
       renderMatches();
     }
